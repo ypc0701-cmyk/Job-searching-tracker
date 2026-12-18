@@ -3,3 +3,10 @@
 node_modules/
 .auth/
 data/
+
+# Real resume content with Chloe's name, school, GPA, employer names — must never be
+# in this public repo. The extension loads resume-library.json at runtime via
+# chrome.runtime.getURL(), so it stays on disk locally; it just isn't tracked by git.
+extension/resume-library.json
+resume-templates/*.pdf
+resume-templates/Claude outputs/
