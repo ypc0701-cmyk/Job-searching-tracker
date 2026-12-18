@@ -35,6 +35,7 @@
         .dash-card:hover { transform: translateY(-2px); }
         .dash-card.active { border-color: #4f46e5; }
     </style>
+    <link rel="stylesheet" href="./job-reader.css">
 </head>
 <body class="min-h-screen pb-20">
 
@@ -187,7 +188,7 @@
             <div class="mb-4 flex items-center gap-2 flex-wrap" id="status-pills"></div>
 
             <div class="mb-6 flex items-center gap-3">
-                <input type="text" id="search-input" oninput="render()" placeholder="Search company, title, or notes..." class="flex-1 px-6 py-4 bg-white border border-slate-200 rounded-2xl text-sm shadow-sm outline-none focus:border-indigo-400">
+                <input type="text" id="search-input" oninput="render()" placeholder="Role or Company" class="flex-1 px-6 py-4 bg-white border border-slate-200 rounded-2xl text-sm shadow-sm outline-none focus:border-indigo-400">
                 <div class="relative">
                     <button id="filter-btn" onclick="toggleFilterPanel()" class="w-14 h-14 flex items-center justify-center bg-white border border-slate-200 rounded-2xl shadow-sm hover:border-indigo-300 transition-colors" title="Filter & sort">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-slate-500"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
@@ -222,12 +223,16 @@
 
     <!-- Job Modal -->
     <div id="modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-[2.5rem] p-8 w-full max-w-2xl shadow-2xl overflow-y-auto max-h-[95vh]">
-            <div class="flex justify-between items-center mb-6">
+        <div class="reader" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <header>
+            <div class="min-w-0 flex-1">
                 <h2 id="modal-title" class="text-2xl font-extrabold text-slate-800">Job Details</h2>
-                <button onclick="closeModal()" class="text-slate-300 hover:text-slate-500 text-xl transition-colors">✕</button>
+                <p id="reader-company" class="text-sm mt-1 text-slate-500"></p>
             </div>
-
+                <button onclick="closeModal()" class="text-slate-300 hover:text-slate-500 text-xl transition-colors">✕</button>
+          </header>
+          <div class="reader-body">
+            <section>
             <div id="modal-ai-section" class="hidden bg-indigo-50/50 p-6 rounded-2xl mb-6 border-2 border-indigo-100">
                 <h3 class="text-sm font-bold mb-3 text-slate-800 flex items-center gap-2">Job AI Analysis <span class="text-[9px] bg-indigo-100 text-indigo-500 px-2 py-0.5 rounded">Native Mode</span></h3>
                 <textarea id="modal-jd-input" rows="6" class="input-field mb-3 bg-white" placeholder="Paste the Job Description..."></textarea>
@@ -237,12 +242,21 @@
                 </button>
                 <div id="modal-ai-result" class="mt-4 empty:mt-0"></div>
             </div>
-
-            <div class="mb-6">
-                <label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Job Description</label>
-                <textarea id="in-job-description" rows="6" class="input-field font-mono text-xs" placeholder="The original job posting text is saved here once you save this job."></textarea>
-            </div>
-
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-extrabold">Job Description</h3>
+                    <button id="jd-switch" class="text-sm font-bold text-indigo-600">Edit</button>
+                </div>
+                <div id="jd-copy" tabindex="0"></div>
+                <textarea id="in-job-description" aria-label="Job Description" rows="14" class="input-field " placeholder="The original job posting text is saved here once you save this job."></textarea>
+            </section>
+            <aside>
+                <nav aria-label="Job details">
+                    <button aria-controls="app-pane">Application</button>
+                    <button aria-controls="notes-pane">Notes</button>
+                </nav>
+                <div id="app-pane">
+                    <details id="job-metadata">
+                        <summary>Job details</summary>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Job Title</label><input id="in-title" class="input-field"></div>
                 <div><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Company</label><input id="in-company" class="input-field"></div>
@@ -261,6 +275,11 @@
                     </select>
                 </div>
                 <div><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">City</label><input id="in-city" class="input-field"></div>
+                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Salary Range</label><input id="in-salary" class="input-field"></div>
+                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Job URL</label><input id="in-job-url" class="input-field"></div>
+                        </div>
+                    </details>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Status</label>
                     <select id="in-status" onchange="toggleInterviewFields()" class="input-field cursor-pointer">
                         <option value="not_applied">Not Applied</option>
@@ -308,14 +327,11 @@
                         <option value="">-- None --</option>
                     </select>
                 </div>
+                    <div id="company-people" class="col-span-full"></div>
                 <div class="flex items-center gap-2 pt-6">
                     <input type="checkbox" id="in-easy-apply" class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
                     <label for="in-easy-apply" class="text-xs font-bold text-slate-500 cursor-pointer">LinkedIn Easy Apply job</label>
                 </div>
-                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Salary Range</label><input id="in-salary" class="input-field"></div>
-                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Job URL</label><input id="in-job-url" class="input-field"></div>
-                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Networking Notes</label><input id="in-network" class="input-field"></div>
-                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Analysis Notes</label><textarea id="in-notes" rows="6" class="input-field"></textarea></div>
             </div>
 
             <div id="attachments-section" class="hidden bg-slate-50 p-5 rounded-2xl mb-6 border border-slate-100">
@@ -325,15 +341,25 @@
 
             <div id="apply-reminder" class="hidden text-xs font-bold text-indigo-500 bg-indigo-50 px-4 py-3 rounded-xl mb-4">Suggested resume: <span id="apply-resume-tag"></span></div>
             <button id="btn-apply" onclick="applyJob()" class="hidden w-full mb-4 bg-slate-900 text-white py-4 rounded-2xl font-bold shadow-lg hover:bg-slate-800 transition-colors">Go to Application Page</button>
-
-            <div class="flex gap-4">
+                </div>
+                <div id="notes-pane" hidden>
+                    <label for="in-personal-notes" class="font-bold text-sm">My notes</label>
+                    <textarea id="in-personal-notes" class="input-field bg-white mt-2 mb-4" placeholder="Questions, follow-ups, or reminders…"></textarea>
+                    <div class="grid gap-4">
+                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Networking Notes</label><input id="in-network" class="input-field"></div>
+                <div class="col-span-full"><label class="text-[10px] font-bold text-slate-400 uppercase ml-1">Analysis Notes</label><textarea id="in-notes" rows="6" class="input-field"></textarea></div>
+            </div>
+                </div>
+            </aside>
+          </div>
+          <footer>
                 <button id="btn-delete" onclick="deleteJob()" class="hidden px-6 font-bold text-red-400 text-sm hover:text-red-600 transition-colors">Delete</button>
                 <button id="btn-generate-resume" onclick="generateResumeFromJD()" class="flex-1 bg-slate-900 text-white py-4 rounded-2xl font-bold shadow-lg hover:bg-slate-800 transition-colors flex items-center justify-center gap-2">
                     <span>Generate Resume</span>
                     <div id="generate-resume-loader" class="hidden loader border-t-white"></div>
                 </button>
                 <button onclick="saveJob()" class="flex-1 ai-gradient text-white py-4 rounded-2xl font-bold shadow-lg hover:scale-[1.01] transition-transform">Save Job</button>
-            </div>
+          </footer>
             <input type="hidden" id="in-id">
         </div>
     </div>
@@ -564,6 +590,7 @@
     </div>
 
     <script type="module">
+        import { normalizeJob, matchesRole, showReader } from './job-reader.js';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, linkWithPopup, signInWithCredential, linkWithCredential, EmailAuthProvider, signOut, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { getFirestore, collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
@@ -744,7 +771,15 @@
             return decodeURIComponent(escape(atob(std)));
         }
 
+        let profileToOpen = '';
         window.onload = () => {
+            if (location.hash.startsWith('#contact=')) {
+                const slug = new URLSearchParams(location.hash.slice(1)).get('contact');
+                if (slug && /^(?:[a-zA-Z0-9_-]|%[0-9a-fA-F]{2}){1,300}$/.test(slug)) {
+                    profileToOpen = 'https://www.linkedin.com/in/' + slug;
+                }
+                history.replaceState(null, '', location.pathname + location.search);
+            }
             const m = location.hash.match(/^#import=(.+)$/);
             if (m) {
                 try {
@@ -852,6 +887,17 @@
                             userContacts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                             if (networkManagerOpen) renderNetworkList();
                             renderJobContactOptions();
+                            if (profileToOpen) {
+                                const url = profileToOpen;
+                                profileToOpen = '';
+                                const existing = userContacts.find(c => profileKey(c.linkedin) === profileKey(url));
+                                window.openNetworkManager();
+                                if (existing) window.openContactForm(existing.id);
+                                else {
+                                    window.openNewContact();
+                                    document.getElementById('in-contact-linkedin').value = url;
+                                }
+                            }
                         }, (err) => console.error(err));
                     }
                 });
@@ -1089,7 +1135,8 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
 
         function downloadResumeAsDoc(text, filename) {
             const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-<head><meta charset="utf-8"><title>Resume</title></head>
+<head><meta charset="utf-8"><title>Resume</title>    <link rel="stylesheet" href="./job-reader.css">
+</head>
 <body><pre style="font-family:Calibri,Arial,sans-serif; font-size:11pt; white-space:pre-wrap;">${escapeHtml(text)}</pre></body></html>`;
             const blob = new Blob(['﻿', html], { type: 'application/msword' });
             const url = URL.createObjectURL(blob);
@@ -1150,8 +1197,18 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
         // 把 Gemini JSON 分析結果直接填進目前已開啟的 Job Modal 欄位（取代舊版自由格式文字解析）
         window.fillJobFieldsFromAnalysis = (r) => {
             if (!r) return;
+            r = normalizeJob(r, US_STATES);
+            const description = document.getElementById('in-job-description');
+            if (!description.value.trim()) {
+                description.value = document.getElementById('modal-jd-input').value;
+                if (description.hidden) document.getElementById('jd-switch').click();
+            }
             if (r.title) document.getElementById('in-title').value = r.title;
-            if (r.company) document.getElementById('in-company').value = r.company;
+            if (r.company) {
+                const company = document.getElementById('in-company');
+                company.value = r.company;
+                company.dispatchEvent(new Event('input'));
+            }
             if (r.category) document.getElementById('in-category').value = r.category;
             if (r.workStyle) document.getElementById('in-type').value = r.workStyle;
             if (r.state) {
@@ -1206,6 +1263,7 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
                 jobUrl: document.getElementById('in-job-url').value,
                 network: document.getElementById('in-network').value,
                 notes: document.getElementById('in-notes').value,
+                personalNotes: document.getElementById('in-personal-notes').value,
                 resumeTag: document.getElementById('in-resume-tag').value,
                 linkedContactId: document.getElementById('in-linked-contact').value,
                 easyApply: document.getElementById('in-easy-apply').checked,
@@ -1244,7 +1302,7 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             const workStyle = document.getElementById('filter-workstyle').value;
             const sortBy = document.getElementById('filter-sort').value;
 
-            let filtered = allJobs.filter(j => (j.company + j.title + (j.notes||"")).toLowerCase().includes(search));
+            let filtered = allJobs.filter(j => matchesRole(j, search));
             if (activeStatusFilter) filtered = filtered.filter(j => j.status === activeStatusFilter);
             if (workStyle) filtered = filtered.filter(j => j.type === workStyle);
             if (currentView === 'overview') filtered = jobsInCurrentPeriod(filtered);
@@ -1880,6 +1938,7 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             toggleInterviewFields();
             renderAttachments(null);
             updateApplyUI(null);
+            showReader(null, userContacts);
             document.getElementById('modal').classList.replace('hidden', 'flex');
         };
 
@@ -1887,7 +1946,7 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             const j = allJobs.find(x => x.id === id);
             if (!j) return;
             document.getElementById('in-id').value = id;
-            document.getElementById('modal-title').innerText = "Edit Job Details";
+            document.getElementById('modal-title').innerText = j.title || "Job Details";
             document.getElementById('in-title').value = j.title || "";
             document.getElementById('in-company').value = j.company || "";
             document.getElementById('in-category').value = j.category || "";
@@ -1909,12 +1968,14 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             document.getElementById('in-resume-tag').value = j.resumeTag || "";
             document.getElementById('in-linked-contact').value = j.linkedContactId || "";
             document.getElementById('in-job-description').value = j.jobDescription || "";
+            document.getElementById('modal-jd-input').value = '';
             document.getElementById('in-easy-apply').checked = !!j.easyApply;
             document.getElementById('btn-delete').classList.remove('hidden');
             toggleAISection(false);
             toggleInterviewFields();
             renderAttachments(j);
             updateApplyUI(j);
+            showReader(j, userContacts);
             document.getElementById('modal').classList.replace('hidden', 'flex');
         };
 
@@ -1986,7 +2047,7 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
         // 不用 confirm()/alert()：Career Hub 分頁在背景時，瀏覽器會擋掉或卡住這類對話框。
         async function runPendingImport() {
             if (!pendingImport || !currentUser) return;
-            const p = pendingImport;
+            const p = normalizeJob(pendingImport, US_STATES);
             pendingImport = null;
             if (allJobs.some(j => j.jobUrl && p.jobUrl && j.jobUrl === p.jobUrl)) {
                 showToast(`Skipped: the URL for "${p.title || p.jobUrl}" is already in your list`);
@@ -2323,6 +2384,11 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             openContactFormView();
         };
 
+        function profileKey(url) {
+            const match = String(url || '').trim().match(/^https?:\/\/(?:[a-z]+\.)?linkedin\.com\/in\/([^/?#]+)/i);
+            return match?.[1].toLowerCase();
+        }
+
         window.saveContact = async () => {
             if (!currentUser) return;
             const firstName = document.getElementById('in-contact-first').value.trim();
@@ -2345,6 +2411,11 @@ ${buildProfileResumeContext(userProfile)}${buildResumeTemplateContext()}`;
             };
             const id = document.getElementById('in-contact-id').value;
             try {
+                const key = profileKey(data.linkedin);
+                if (key && userContacts.some(c => c.id !== id && profileKey(c.linkedin) === key)) {
+                    showToast('This LinkedIn contact already exists', true);
+                    return;
+                }
                 const contactsCol = collection(db, 'artifacts', APP_ID, 'users', currentUser.uid, 'contacts');
                 if (id) await updateDoc(doc(contactsCol, id), data);
                 else await addDoc(contactsCol, { ...data, createdAt: serverTimestamp() });

@@ -551,7 +551,7 @@ ${resumeSection}
         if (!aiText) throw new Error('Gemini 未回傳分析內容');
 
         const grab = (label) => {
-            const m = aiText.match(new RegExp(`${label}[:：]\\s*(.+)`));
+            const m = aiText.match(new RegExp(`${label}[:：][ \\t]*([^\\r\\n]*)`));
             return m ? m[1].trim() : "";
         };
         const resumeTagRaw = grab('建議履歷');
@@ -626,4 +626,17 @@ chrome.runtime.onMessage.addListener((msg) => {
         // 「上次打開 Career Hub 網站」一樣新，不是即時同步。
         chrome.storage.local.set({ profileSnapshot: { profile: msg.profile, syncedAt: Date.now() } });
     }
+});
+
+// Only forward the profile link explicitly selected in the browser menu.
+chrome.runtime.onInstalled.addListener(() => {
+    chrome.contextMenus.create({
+        id: 'career-hub-contact', title: 'Add to Career Hub Network',
+        contexts: ['link'], targetUrlPatterns: ['https://*.linkedin.com/in/*']
+    });
+});
+chrome.contextMenus.onClicked.addListener(info => {
+    if (info.menuItemId !== 'career-hub-contact') return;
+    const slug = new URL(info.linkUrl).pathname.split('/')[2];
+    if (slug) chrome.tabs.create({url: TRACKER_URL + '#contact=' + encodeURIComponent(slug)});
 });
